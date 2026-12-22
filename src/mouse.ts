@@ -1,1 +1,1 @@
-export * from "../../shared/mouse.ts";
+export * from "../lib/mouse.ts";

@@ -1,0 +1,10 @@
+{
+  "source": "opencode-personal-shared",
+  "files": [
+    "mouse.ts",
+    "panels/contract.ts",
+    "panels/registry.ts",
+    "path-dialog.tsx",
+    "path.ts"
+  ]
+}

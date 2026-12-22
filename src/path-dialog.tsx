@@ -1,1 +1,1 @@
-export * from "../../shared/path-dialog.tsx";
+export * from "../lib/path-dialog.tsx";

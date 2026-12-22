@@ -4,18 +4,30 @@
   "private": true,
   "type": "module",
   "description": "Proyectos, conversaciones y alias locales en un panel lateral de OpenCode 2.6.4.",
-  "exports": { "./tui": "./src/tui.tsx" },
-  "files": ["src", "README.md", "VALIDACION.md"],
-  "scripts": {
-    "test": "node --test test/*.test.ts",
-    "typecheck": "tsc --noEmit"
+  "exports": {
+    "./tui": "./src/tui.tsx"
   },
-  "engines": { "node": ">=24" },
+  "files": [
+    "src",
+    "lib",
+    "README.md",
+    "MANTENIMIENTO.md"
+  ],
+  "scripts": {
+    "test": "node --test ./test/chat-actions.test.ts ./test/controller.test.ts ./test/model.test.ts ./test/path.test.ts ./test/placement.test.ts ./test/preferences.test.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "engines": {
+    "node": ">=24"
+  },
   "peerDependencies": {
     "@opencode/plugin": "2.6.4",
     "@opentui/core": "0.9.18",
     "@opentui/solid": "0.9.18",
     "solid-js": "1.9.17"
   },
-  "devDependencies": { "typescript": "5.9.3" }
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "@types/node": "24.19.5"
+  }
 }

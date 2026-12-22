@@ -1,1 +1,1 @@
-export * from "../../shared/path.ts";
+export * from "../lib/path.ts";

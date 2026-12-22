@@ -1,6 +1,6 @@
 import { Plugin } from "@opencode/plugin/tui";
 import { createEffect, createSignal, on } from "solid-js";
-import { getPanelRegistry } from "../../shared/panels/registry.ts";
+import { getPanelRegistry } from "../lib/panels/registry.ts";
 import { createController } from "./controller.ts";
 import { PANEL_NAME, preferences, REFRESH_EVENTS } from "./model.ts";
 import { ProjectsPanel } from "./panel.tsx";
