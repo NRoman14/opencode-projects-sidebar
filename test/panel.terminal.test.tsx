@@ -45,7 +45,7 @@ test("42 columnas: favoritos y búsqueda conservan panel, editor, selección y p
     const position = [composer.x, composer.y, composer.width, composer.height];
     expect(region.width).toBe(42); expect(region.height).toBe(24);
     await command("c");
-    await command("delete"); await Bun.sleep(0); await settle();
+    choice = "hide"; await command("delete"); await Bun.sleep(0); await settle();
     expect(settings.hiddenProjects?.p).toBe(true);
     expect(terminal.captureCharFrame()).not.toContain("OpenCode (");
     expect(controller.state.sessions).toHaveLength(1);

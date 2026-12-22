@@ -8,7 +8,7 @@ Panel de navegación que agrupa conversaciones por proyecto, incluidos sus workt
 - Favoritos de proyectos y conversaciones, alias locales y orden por actividad o nombre.
 - Búsqueda por título, proyecto o ruta y filtro por identidad de proyecto.
 - Renombrado de conversaciones y eliminación con confirmación.
-- Retirada recuperable de proyectos de la lista, sin borrar conversaciones ni archivos.
+- Diálogo de proyectos con Borrar, Ocultar y Cancelar: eliminación real de conversaciones o retirada recuperable del panel.
 
 ## Requisitos
 
@@ -48,12 +48,18 @@ Sustituye la ruta del ejemplo por la ubicación real y reinicia OpenCode. La ext
 | `/proyectos-filtrar` | Seleccionar un proyecto como filtro. |
 | `/proyectos-config` | Abrir preferencias. |
 | Enter / Espacio | Abrir una conversación / plegar un proyecto. |
-| F / R / Supr | Favorito / renombrar / retirar o eliminar con confirmación. |
+| F / R / Supr | Favorito / renombrar / abrir el diálogo para borrar. |
 | F5 / Escape | Actualizar / volver al chat. |
 
 ## Funcionamiento
 
-Los alias, favoritos, proyectos retirados y grupos plegados se conservan en el almacenamiento del plugin. Las búsquedas y filtros son temporales y no incluyen el contenido de los mensajes. Quitar un proyecto de la lista es una operación local reversible desde Opciones → Proyectos quitados. Eliminar una conversación sí modifica el historial de OpenCode y requiere confirmación.
+Los alias, favoritos, proyectos retirados y grupos plegados se conservan en el almacenamiento del plugin. Las búsquedas y filtros son temporales y no incluyen el contenido de los mensajes. Al pulsar Supr sobre un proyecto o elegir Borrar… en su menú, aparece «¿Seguro que desea borrar?» con tres opciones. Cancelar está seleccionado inicialmente; Escape también cancela.
+
+- **Borrar** elimina sus conversaciones de OpenCode, incluidas las archivadas y las de sus worktrees, y retira el proyecto del panel. Conserva la carpeta y el código. No se puede deshacer; recuperar el proyecto no recupera las conversaciones borradas.
+- **Ocultar** retira el proyecto del panel conservando conversaciones y archivos. Puede recuperarse desde Opciones → Proyectos quitados.
+- **Cancelar** conserva todo sin cambios.
+
+El borrado comprueba que las conversaciones y sus subagentes no estén respondiendo. Si una eliminación falla, informa del avance y mantiene el proyecto visible para revisar las conversaciones restantes. Eliminar una conversación individual conserva su confirmación propia.
 
 Los títulos se recortan al final. Las acciones usan glifos monocromos de Nerd Font; se recomienda una fuente compatible. La distribución y el tamaño del panel pertenecen al gestor de paneles.
 

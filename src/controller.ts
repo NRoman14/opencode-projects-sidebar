@@ -121,16 +121,67 @@ export function createController(context: Plugin.Context, changed: () => void, s
     if (disposed || projectDialog) return;
     projectDialog = true;
     try {
-      const count = state.sessions.filter(session => session.projectID === projectID && !session.parentID && session.time.archived == null).length;
-      const confirmed = await context.ui.dialog.confirm({
-        title: "Quitar proyecto de la lista",
-        message: `¿Quitar «${name}» de este panel? Tiene ${count} chat${count === 1 ? "" : "s"} sin archivar. No se borran chats ni archivos. Puedes recuperarlo desde Opciones → Proyectos quitados.`,
+      const action = await context.ui.dialog.select({
+        title: `¿Seguro que desea borrar «${name}»?`, current: "cancel",
+        options: [
+          { value: "delete", title: "Borrar", description: "Elimina sus conversaciones, incluidas las archivadas. No se puede deshacer. Conserva la carpeta y el código." },
+          { value: "hide", title: "Ocultar", description: "Conserva conversaciones y archivos. Recuperable desde Opciones → Proyectos quitados." },
+          { value: "cancel", title: "Cancelar", description: "Conservar el proyecto sin cambios" },
+        ],
       });
-      if (!confirmed || disposed) return;
+      if (disposed || (action !== "delete" && action !== "hide")) return;
+      if (action === "delete" && !await deleteProjectSessions(projectID)) return;
       await persist(draft => { (draft.hiddenProjects ??= {})[projectID] = true; });
       if (settings.hiddenProjects?.[projectID] && state.search.projectID === projectID) { state.search = { ...state.search, projectID: undefined }; changed(); }
     } catch (error) { report(error); }
     finally { projectDialog = false; }
+  }
+
+  async function deleteProjectSessions(projectID: string) {
+    // Read the full project history, independently of the panel's filters.
+    const sessions = new Map<string, Session>();
+    for (const archived of [false, true]) {
+      let cursor: string | undefined;
+      const visited = new Set<string>();
+      do {
+        const page = await context.client.session.list({ project: projectID, archived, parentID: null, limit: 100, order: "desc", cursor }, { signal: requests.signal });
+        if (disposed) return false;
+        for (const session of page.data) if (session.projectID === projectID && !session.parentID) sessions.set(session.id, session);
+        cursor = page.cursor.next ?? undefined;
+        if (cursor && visited.has(cursor)) throw new Error("El servidor repitió un cursor del historial. No se borró ninguna conversación.");
+        if (cursor) visited.add(cursor);
+      } while (cursor);
+    }
+    const options = (session: Session) => ({ headers: { "x-opencode-directory": encodeURIComponent(session.location.directory) }, signal: requests.signal });
+    async function checkRunning(session: Session) {
+      const active = await context.client.session.active(options(session));
+      const family = new Set([session.id, ...context.data.session.family(session.id)]);
+      if (Object.keys(active).some(id => family.has(id))) throw new Error("Detén las respuestas del proyecto antes de borrar sus conversaciones.");
+      return family;
+    }
+    // Check every conversation before the first destructive operation.
+    for (const session of sessions.values()) { await checkRunning(session); if (disposed) return false; }
+    let deleted = 0;
+    try {
+      for (const session of sessions.values()) {
+        const family = await checkRunning(session);
+        if (disposed) return false;
+        await context.client.session.remove({ sessionID: session.id }, options(session));
+        deleted++;
+        if (disposed) return false;
+        state.sessions = state.sessions.filter(item => !family.has(item.id));
+        if (context.ui.tabs.enabled()) for (const id of family) context.ui.tabs.close(id);
+        if (family.has(currentSessionID() ?? "")) {
+          const next = state.sessions.find(item => item.projectID !== projectID);
+          context.ui.router.navigate(next ? { type: "session", sessionID: next.id } : { type: "home" });
+        }
+        await persist(draft => { for (const id of family) delete draft.favoriteSessions?.[id]; });
+        changed();
+      }
+      return true;
+    } catch (error) {
+      throw new Error(`Se borraron ${deleted} conversaciones. El proyecto sigue visible para revisar las restantes. ${error instanceof Error ? error.message : String(error)}`);
+    } finally { if (!disposed) await refresh(); }
   }
 
   async function projectActions(projectID: string, name: string) {
@@ -140,7 +191,7 @@ export function createController(context: Plugin.Context, changed: () => void, s
     try {
       action = await context.ui.dialog.select({ title: name, options: [
         { value: "rename", title: "Cambiar alias", description: "Nombre local del proyecto en este panel" },
-        { value: "remove", title: "Quitar de la lista…", description: "Conserva chats y archivos; puedes recuperarlo desde Opciones" },
+        { value: "remove", title: "Borrar…", description: "Elegir entre borrar conversaciones, ocultar el proyecto o cancelar" },
       ] });
     } catch (error) { report(error); }
     finally { projectDialog = false; }

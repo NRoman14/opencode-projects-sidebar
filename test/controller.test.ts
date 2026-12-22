@@ -33,7 +33,10 @@ function fixture(initial?: Settings) {
       },
       router: { current: () => route, navigate: (value: unknown) => { navigations.push(value); } },
       tabs: { enabled: () => tabs, focus: (id: string) => { focused.push(id); return true; } },
-      dialog: { prompt: async () => prompt, select: async (_input: unknown) => prompt, confirm: async () => { onConfirm(); return confirmation; } },
+      dialog: { prompt: async () => prompt, select: async (input: { current?: string }) => {
+        if (input.current === "cancel") { onConfirm(); return confirmation ? "hide" : "cancel"; }
+        return prompt;
+      }, confirm: async () => { onConfirm(); return confirmation; } },
       toast: { show: (value: unknown) => { toasts.push(value); } },
     },
   };
@@ -104,6 +107,93 @@ test("el menú de proyecto permite quitarlo y restaurar puede cancelarse", async
   f.prompt(undefined); await f.controller.restoreProjects();
   assert.equal(f.settings.hiddenProjects?.p1, true);
   assert.equal(f.loads(), 0); f.controller.dispose();
+});
+
+test("borrar recorre historial archivado y paginado, conserva otros proyectos y cierra el chat borrado", async () => {
+  const f = fixture();
+  const archived = { ...f.chat, id: "archived", time: { updated: 0, archived: 1 } };
+  const worktree = { ...f.chat, id: "worktree", location: { directory: "C:/worktree" } };
+  const other = { ...f.chat, id: "other", projectID: "p2" };
+  f.controller.state.sessions = [f.chat, worktree, other];
+  const removed: string[] = [], closed: string[] = [], requests: any[] = [];
+  const host = f.host as any;
+  host.data = { session: { family: (id: string) => id === "a" ? ["child"] : [] } };
+  host.ui.tabs.close = (id: string) => closed.push(id);
+  host.ui.dialog.select = async (input: any) => {
+    assert.equal(input.current, "cancel");
+    assert.deepEqual(input.options.map((item: any) => item.title), ["Borrar", "Ocultar", "Cancelar"]);
+    return "delete";
+  };
+  host.client.session.active = async () => ({});
+  host.client.session.list = async (input: any) => {
+    if (!input.project) return { data: [other], cursor: {} };
+    requests.push(input);
+    return input.archived ? { data: [archived], cursor: {} }
+      : input.cursor ? { data: [worktree, other], cursor: {} } : { data: [f.chat], cursor: { next: "page2" } };
+  };
+  host.client.session.remove = async (input: any, options: any) => {
+    removed.push(input.sessionID);
+    if (input.sessionID === "worktree") assert.equal(options.headers["x-opencode-directory"], encodeURIComponent("C:/worktree"));
+  };
+  f.tabs();
+  await f.controller.removeProject("p1", "Proyecto");
+  assert.deepEqual(removed, ["a", "worktree", "archived"]);
+  assert.deepEqual(closed, ["a", "child", "worktree", "archived"]);
+  assert.deepEqual(requests.map(input => [input.archived, input.cursor]), [[false, undefined], [false, "page2"], [true, undefined]]);
+  assert.equal(f.settings.hiddenProjects?.p1, true);
+  assert.deepEqual(f.controller.state.sessions, [other]);
+  assert.deepEqual(f.navigations[0], { type: "session", sessionID: "other" });
+  f.controller.dispose();
+});
+
+test("cancelar no consulta el servidor; actividad, errores y cierre impiden completar el borrado", async () => {
+  for (const mode of ["cancel", "escape", "active", "list-error", "partial", "dispose", "cursor"]) {
+    const f = fixture();
+    const host = f.host as any;
+    const second = { ...f.chat, id: "b" };
+    let reads = 0;
+    const removed: string[] = [];
+    host.data = { session: { family: () => ["child"] } };
+    host.ui.dialog.select = async () => mode === "cancel" ? "cancel" : mode === "escape" ? undefined : "delete";
+    host.client.session.list = async (input: any) => {
+      reads++;
+      if (mode === "list-error") throw new Error("Sin conexión");
+      return { data: [f.chat, second], cursor: mode === "cursor" ? { next: "loop" } : {} };
+    };
+    host.client.session.active = async () => {
+      if (mode === "dispose") f.controller.dispose();
+      return mode === "active" ? { child: {} } : {};
+    };
+    host.client.session.remove = async ({ sessionID }: any) => {
+      if (sessionID === "b") throw new Error("No se pudo borrar");
+      removed.push(sessionID);
+    };
+    f.route({ type: "home" });
+    await f.controller.removeProject("p1", "Proyecto");
+    assert.equal(f.settings.hiddenProjects?.p1, undefined, mode);
+    assert.deepEqual(removed, mode === "partial" ? ["a"] : [], mode);
+    if (mode === "cancel" || mode === "escape") assert.equal(reads, 0);
+    if (mode === "partial") assert.match(JSON.stringify(f.toasts), /Se borraron 1 conversaciones/);
+    f.controller.dispose();
+  }
+});
+
+test("un proyecto vacío puede borrarse; una respuesta iniciada durante la comprobación bloquea el borrado", async () => {
+  for (const empty of [true, false]) {
+    const f = fixture();
+    const host = f.host as any;
+    let checks = 0, removes = 0;
+    host.data = { session: { family: () => [] } };
+    host.ui.dialog.select = async () => "delete";
+    host.client.session.list = async () => ({ data: empty ? [] : [f.chat], cursor: {} });
+    host.client.session.active = async () => ++checks === 2 ? { a: {} } : {};
+    host.client.session.remove = async () => removes++;
+    await f.controller.removeProject("p1", "Proyecto");
+    assert.equal(f.settings.hiddenProjects?.p1, empty ? true : undefined);
+    assert.equal(removes, 0);
+    if (!empty) assert.match(JSON.stringify(f.toasts), /Detén las respuestas/);
+    f.controller.dispose();
+  }
 });
 
 test("el atajo alterna el panel y persiste su preferencia sin tocar configuración del host", async () => {
