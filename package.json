@@ -1,0 +1,21 @@
+{
+  "name": "opencode-personal-projects-sidebar",
+  "version": "0.9.0",
+  "private": true,
+  "type": "module",
+  "description": "Proyectos, conversaciones y alias locales en un panel lateral de OpenCode 2.6.4.",
+  "exports": { "./tui": "./src/tui.tsx" },
+  "files": ["src", "README.md", "VALIDACION.md"],
+  "scripts": {
+    "test": "node --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": { "node": ">=24" },
+  "peerDependencies": {
+    "@opencode/plugin": "2.6.4",
+    "@opentui/core": "0.9.18",
+    "@opentui/solid": "0.9.18",
+    "solid-js": "1.9.17"
+  },
+  "devDependencies": { "typescript": "5.9.3" }
+}
