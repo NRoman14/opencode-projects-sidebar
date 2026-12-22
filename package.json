@@ -10,8 +10,7 @@
   "files": [
     "src",
     "lib",
-    "README.md",
-    "MANTENIMIENTO.md"
+    "README.md"
   ],
   "scripts": {
     "test": "node --test ./test/chat-actions.test.ts ./test/controller.test.ts ./test/model.test.ts ./test/path.test.ts ./test/placement.test.ts ./test/preferences.test.ts",
